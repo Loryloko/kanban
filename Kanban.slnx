@@ -4,4 +4,7 @@
     <Project Path="src/Kanban.Domain/Kanban.Domain.csproj" />
     <Project Path="src/Kanban.Infrastructure/Kanban.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kanban.Api.Tests/Kanban.Api.Tests.csproj" />
+  </Folder>
 </Solution>
