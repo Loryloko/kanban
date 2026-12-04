@@ -37,6 +37,15 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
+// CORS: il frontend React (Vite) gira su un'altra porta e il browser lo blocca
+// se l'API non lo autorizza esplicitamente.
+const string frontendPolicy = "Frontend";
+builder.Services.AddCors(options =>
+    options.AddPolicy(frontendPolicy, policy =>
+        policy.WithOrigins("http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod()));
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -45,6 +54,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors(frontendPolicy);
 
 app.UseAuthentication();
 app.UseAuthorization();
