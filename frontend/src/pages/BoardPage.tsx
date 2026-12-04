@@ -14,6 +14,7 @@ import {
 import { AddForm } from '../components/AddForm'
 import { KanbanColumn } from '../components/KanbanColumn'
 import { moveCardInBoard } from '../utils/moveCard'
+import { useBoardRealtime } from '../hooks/useBoardRealtime'
 
 interface MoveVariables {
   cardId: number
@@ -24,6 +25,7 @@ interface MoveVariables {
 export function BoardPage() {
   const { id } = useParams()
   const boardId = Number(id)
+  useBoardRealtime(boardId)
   const queryClient = useQueryClient()
   const queryKey = ['board', boardId]
 

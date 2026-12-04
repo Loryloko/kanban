@@ -1,3 +1,4 @@
+using Kanban.Api.Hubs;
 using Kanban.Api.Auth;
 using Kanban.Api.Dtos;
 using Kanban.Domain.Entities;
@@ -14,8 +15,12 @@ namespace Kanban.Api.Controllers;
 public class BoardsController : ControllerBase
 {
     private readonly KanbanDbContext _db;
+    private readonly BoardNotifier _notifier;
 
-    public BoardsController(KanbanDbContext db) => _db = db;
+    public BoardsController(KanbanDbContext db, BoardNotifier notifier)
+    {_db = db;
+        _notifier = notifier;
+    }  
 
     [HttpGet]
     public async Task<ActionResult<List<BoardDto>>> GetAll()
@@ -77,6 +82,7 @@ public class BoardsController : ControllerBase
 
         board.Name = dto.Name;
         await _db.SaveChangesAsync();
+        await _notifier.Changed(id);
         return NoContent();
     }
 

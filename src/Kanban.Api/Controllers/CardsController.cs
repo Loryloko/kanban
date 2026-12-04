@@ -1,3 +1,4 @@
+using Kanban.Api.Hubs;
 using Kanban.Api.Auth;
 using Kanban.Api.Dtos;
 using Kanban.Domain.Entities;
@@ -14,8 +15,13 @@ namespace Kanban.Api.Controllers;
 public class CardsController : ControllerBase
 {
     private readonly KanbanDbContext _db;
+    private readonly BoardNotifier _notifier;
 
-    public CardsController(KanbanDbContext db) => _db = db;
+    public CardsController(KanbanDbContext db, BoardNotifier notifier)
+    {
+        _db = db;
+        _notifier = notifier;
+    }
 
     private static CardDto ToDto(Card c) =>
         new(c.Id, c.Title, c.Description, c.DueDate, c.Position);
@@ -24,8 +30,12 @@ public class CardsController : ControllerBase
     private Task<Card?> FindOwnedCard(int id)
     {
         var userId = User.GetUserId();
-        return _db.Cards.FirstOrDefaultAsync(c => c.Id == id && c.Column.Board.OwnerId == userId);
+        return _db.Cards
+            .Include(c => c.Column)
+            .FirstOrDefaultAsync(c => c.Id == id && c.Column.Board.OwnerId == userId);
     }
+
+
 
     [HttpGet("cards/{id}")]
     public async Task<ActionResult<CardDto>> GetById(int id)
@@ -41,8 +51,9 @@ public class CardsController : ControllerBase
         var userId = User.GetUserId();
         if (string.IsNullOrWhiteSpace(dto.Title))
             return BadRequest("Il titolo è obbligatorio.");
-        if (!await _db.Columns.AnyAsync(c => c.Id == columnId && c.Board.OwnerId == userId))
-            return NotFound();
+        var column = await _db.Columns
+            .FirstOrDefaultAsync(c => c.Id == columnId && c.Board.OwnerId == userId);
+        if (column is null) return NotFound();
 
         var lastPosition = await _db.Cards
             .Where(c => c.ColumnId == columnId)
@@ -58,7 +69,7 @@ public class CardsController : ControllerBase
         };
         _db.Cards.Add(card);
         await _db.SaveChangesAsync();
-
+        await _notifier.Changed(column.BoardId);
         return CreatedAtAction(nameof(GetById), new { id = card.Id }, ToDto(card));
     }
 
@@ -74,6 +85,7 @@ public class CardsController : ControllerBase
         card.Description = dto.Description;
         card.DueDate = dto.DueDate;
         await _db.SaveChangesAsync();
+        await _notifier.Changed(card.Column.BoardId);
         return NoContent();
     }
 
@@ -82,9 +94,10 @@ public class CardsController : ControllerBase
     {
         var card = await FindOwnedCard(id);
         if (card is null) return NotFound();
-
+        var boardId = card.Column.BoardId;
         _db.Cards.Remove(card);
         await _db.SaveChangesAsync();
+        await _notifier.Changed(boardId);
         return NoContent();
     }
 
@@ -128,6 +141,7 @@ public class CardsController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
+        await _notifier.Changed(sourceColumn!.BoardId);
         return NoContent();
     }
 }

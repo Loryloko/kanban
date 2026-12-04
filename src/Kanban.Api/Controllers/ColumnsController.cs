@@ -1,3 +1,4 @@
+using Kanban.Api.Hubs;
 using Kanban.Api.Auth;
 using Kanban.Api.Dtos;
 using Kanban.Domain.Entities;
@@ -14,8 +15,13 @@ namespace Kanban.Api.Controllers;
 public class ColumnsController : ControllerBase
 {
     private readonly KanbanDbContext _db;
+    private readonly BoardNotifier _notifier;
 
-    public ColumnsController(KanbanDbContext db) => _db = db;
+    public ColumnsController(KanbanDbContext db, BoardNotifier notifier)
+    {
+        _db = db;
+        _notifier = notifier;
+    }
 
     [HttpGet]
     public async Task<ActionResult<List<ColumnDto>>> GetAll(int boardId)
@@ -45,6 +51,7 @@ public class ColumnsController : ControllerBase
         var column = new Column { Title = dto.Title, BoardId = boardId, Position = lastPosition + 1 };
         _db.Columns.Add(column);
         await _db.SaveChangesAsync();
+        await _notifier.Changed(boardId);
 
         return CreatedAtAction(nameof(GetAll), new { boardId },
             new ColumnDto(column.Id, column.Title, column.Position));
@@ -62,6 +69,7 @@ public class ColumnsController : ControllerBase
 
         column.Title = dto.Title;
         await _db.SaveChangesAsync();
+        await _notifier.Changed(boardId);
         return NoContent();
     }
 
@@ -75,6 +83,7 @@ public class ColumnsController : ControllerBase
 
         _db.Columns.Remove(column);
         await _db.SaveChangesAsync();
+        await _notifier.Changed(boardId);
         return NoContent();
     }
 }
