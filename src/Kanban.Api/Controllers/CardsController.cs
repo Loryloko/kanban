@@ -1,12 +1,15 @@
+using Kanban.Api.Auth;
 using Kanban.Api.Dtos;
 using Kanban.Domain.Entities;
 using Kanban.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kanban.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api")]
 public class CardsController : ControllerBase
 {
@@ -17,10 +20,17 @@ public class CardsController : ControllerBase
     private static CardDto ToDto(Card c) =>
         new(c.Id, c.Title, c.Description, c.DueDate, c.Position);
 
+    // Una card appartiene all'utente se la sua board ha lui come proprietario.
+    private Task<Card?> FindOwnedCard(int id)
+    {
+        var userId = User.GetUserId();
+        return _db.Cards.FirstOrDefaultAsync(c => c.Id == id && c.Column.Board.OwnerId == userId);
+    }
+
     [HttpGet("cards/{id}")]
     public async Task<ActionResult<CardDto>> GetById(int id)
     {
-        var card = await _db.Cards.FindAsync(id);
+        var card = await FindOwnedCard(id);
         if (card is null) return NotFound();
         return ToDto(card);
     }
@@ -28,9 +38,11 @@ public class CardsController : ControllerBase
     [HttpPost("columns/{columnId}/cards")]
     public async Task<ActionResult<CardDto>> Create(int columnId, CreateCardDto dto)
     {
+        var userId = User.GetUserId();
         if (string.IsNullOrWhiteSpace(dto.Title))
             return BadRequest("Il titolo è obbligatorio.");
-        if (!await _db.Columns.AnyAsync(c => c.Id == columnId)) return NotFound();
+        if (!await _db.Columns.AnyAsync(c => c.Id == columnId && c.Board.OwnerId == userId))
+            return NotFound();
 
         var lastPosition = await _db.Cards
             .Where(c => c.ColumnId == columnId)
@@ -53,7 +65,7 @@ public class CardsController : ControllerBase
     [HttpPut("cards/{id}")]
     public async Task<IActionResult> Update(int id, UpdateCardDto dto)
     {
-        var card = await _db.Cards.FindAsync(id);
+        var card = await FindOwnedCard(id);
         if (card is null) return NotFound();
         if (string.IsNullOrWhiteSpace(dto.Title))
             return BadRequest("Il titolo è obbligatorio.");
@@ -68,7 +80,7 @@ public class CardsController : ControllerBase
     [HttpDelete("cards/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var card = await _db.Cards.FindAsync(id);
+        var card = await FindOwnedCard(id);
         if (card is null) return NotFound();
 
         _db.Cards.Remove(card);
@@ -79,13 +91,14 @@ public class CardsController : ControllerBase
     [HttpPut("cards/{id}/move")]
     public async Task<IActionResult> Move(int id, MoveCardDto dto)
     {
-        var card = await _db.Cards.FindAsync(id);
+        var card = await FindOwnedCard(id);
         if (card is null) return NotFound();
 
         var sourceColumnId = card.ColumnId;
         var sourceColumn = await _db.Columns.FindAsync(sourceColumnId);
         var targetColumn = await _db.Columns.FindAsync(dto.ColumnId);
 
+        // La destinazione deve stare nella stessa board (quindi dello stesso utente).
         if (targetColumn is null || targetColumn.BoardId != sourceColumn!.BoardId)
             return BadRequest("Colonna di destinazione non valida.");
 

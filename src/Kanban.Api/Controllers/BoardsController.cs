@@ -1,12 +1,15 @@
+using Kanban.Api.Auth;
 using Kanban.Api.Dtos;
 using Kanban.Domain.Entities;
 using Kanban.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kanban.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class BoardsController : ControllerBase
 {
@@ -17,7 +20,9 @@ public class BoardsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<BoardDto>>> GetAll()
     {
+        var userId = User.GetUserId();
         var boards = await _db.Boards
+            .Where(b => b.OwnerId == userId)
             .Select(b => new BoardDto(b.Id, b.Name))
             .ToListAsync();
         return boards;
@@ -26,8 +31,9 @@ public class BoardsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<BoardDetailDto>> GetById(int id)
     {
+        var userId = User.GetUserId();
         var board = await _db.Boards
-            .Where(b => b.Id == id)
+            .Where(b => b.Id == id && b.OwnerId == userId)
             .Select(b => new BoardDetailDto(
                 b.Id,
                 b.Name,
@@ -45,14 +51,14 @@ public class BoardsController : ControllerBase
         if (board is null) return NotFound();
         return board;
     }
-    
+
     [HttpPost]
     public async Task<ActionResult<BoardDto>> Create(CreateBoardDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
             return BadRequest("Il nome è obbligatorio.");
 
-        var board = new Board { Name = dto.Name, OwnerId = 1 }; // provvisorio, finché non c'è il login
+        var board = new Board { Name = dto.Name, OwnerId = User.GetUserId() };
         _db.Boards.Add(board);
         await _db.SaveChangesAsync();
 
@@ -63,7 +69,8 @@ public class BoardsController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, UpdateBoardDto dto)
     {
-        var board = await _db.Boards.FindAsync(id);
+        var userId = User.GetUserId();
+        var board = await _db.Boards.FirstOrDefaultAsync(b => b.Id == id && b.OwnerId == userId);
         if (board is null) return NotFound();
         if (string.IsNullOrWhiteSpace(dto.Name))
             return BadRequest("Il nome è obbligatorio.");
@@ -76,7 +83,8 @@ public class BoardsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var board = await _db.Boards.FindAsync(id);
+        var userId = User.GetUserId();
+        var board = await _db.Boards.FirstOrDefaultAsync(b => b.Id == id && b.OwnerId == userId);
         if (board is null) return NotFound();
 
         _db.Boards.Remove(board);

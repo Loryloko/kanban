@@ -1,5 +1,8 @@
-using Kanban.Domain.Entities;
+using System.Text;
+using Kanban.Api.Auth;
 using Kanban.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,22 +10,45 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
+// Configurazione JWT: Issuer, Audience e durata stanno in appsettings.json,
+// la chiave segreta in appsettings.Development.json (sviluppo) o nella variabile Jwt__Key (produzione).
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
+    ?? throw new InvalidOperationException("Sezione 'Jwt' mancante nella configurazione.");
+if (jwt.Key.Length < 32)
+    throw new InvalidOperationException("Jwt:Key mancante o troppo corta (servono almeno 32 caratteri).");
+
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<TokenService>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key))
+        };
+    });
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<KanbanDbContext>();
-    if (!db.Users.Any())
-    {
-        db.Users.Add(new User { Email = "test@test.it", PasswordHash = "temp" });
-        db.SaveChanges();
-    }
 }
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 
 app.Run();

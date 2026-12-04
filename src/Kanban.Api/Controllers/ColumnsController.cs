@@ -1,12 +1,15 @@
+using Kanban.Api.Auth;
 using Kanban.Api.Dtos;
 using Kanban.Domain.Entities;
 using Kanban.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kanban.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/boards/{boardId}/columns")]
 public class ColumnsController : ControllerBase
 {
@@ -17,7 +20,8 @@ public class ColumnsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<ColumnDto>>> GetAll(int boardId)
     {
-        if (!await _db.Boards.AnyAsync(b => b.Id == boardId)) return NotFound();
+        var userId = User.GetUserId();
+        if (!await _db.Boards.AnyAsync(b => b.Id == boardId && b.OwnerId == userId)) return NotFound();
 
         return await _db.Columns
             .Where(c => c.BoardId == boardId)
@@ -29,9 +33,10 @@ public class ColumnsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ColumnDto>> Create(int boardId, CreateColumnDto dto)
     {
+        var userId = User.GetUserId();
         if (string.IsNullOrWhiteSpace(dto.Title))
             return BadRequest("Il titolo è obbligatorio.");
-        if (!await _db.Boards.AnyAsync(b => b.Id == boardId)) return NotFound();
+        if (!await _db.Boards.AnyAsync(b => b.Id == boardId && b.OwnerId == userId)) return NotFound();
 
         var lastPosition = await _db.Columns
             .Where(c => c.BoardId == boardId)
@@ -48,7 +53,9 @@ public class ColumnsController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int boardId, int id, UpdateColumnDto dto)
     {
-        var column = await _db.Columns.FirstOrDefaultAsync(c => c.Id == id && c.BoardId == boardId);
+        var userId = User.GetUserId();
+        var column = await _db.Columns.FirstOrDefaultAsync(
+            c => c.Id == id && c.BoardId == boardId && c.Board.OwnerId == userId);
         if (column is null) return NotFound();
         if (string.IsNullOrWhiteSpace(dto.Title))
             return BadRequest("Il titolo è obbligatorio.");
@@ -61,7 +68,9 @@ public class ColumnsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int boardId, int id)
     {
-        var column = await _db.Columns.FirstOrDefaultAsync(c => c.Id == id && c.BoardId == boardId);
+        var userId = User.GetUserId();
+        var column = await _db.Columns.FirstOrDefaultAsync(
+            c => c.Id == id && c.BoardId == boardId && c.Board.OwnerId == userId);
         if (column is null) return NotFound();
 
         _db.Columns.Remove(column);
