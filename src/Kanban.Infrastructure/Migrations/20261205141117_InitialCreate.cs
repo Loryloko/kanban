@@ -1,12 +1,13 @@
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace Kanban.Infrastructure.Migrations;
 
 /// <inheritdoc />
-public partial class _20261204161650_InitialCreate : Migration
+public partial class _20261205141117_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -15,10 +16,10 @@ public partial class _20261204161650_InitialCreate : Migration
             name: "Users",
             columns: table => new
             {
-                Id = table.Column<int>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                Email = table.Column<string>(type: "TEXT", nullable: false),
-                PasswordHash = table.Column<string>(type: "TEXT", nullable: false)
+                Id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                Email = table.Column<string>(type: "text", nullable: false),
+                PasswordHash = table.Column<string>(type: "text", nullable: false)
             },
             constraints: table =>
             {
@@ -29,10 +30,10 @@ public partial class _20261204161650_InitialCreate : Migration
             name: "Boards",
             columns: table => new
             {
-                Id = table.Column<int>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                Name = table.Column<string>(type: "TEXT", nullable: false),
-                OwnerId = table.Column<int>(type: "INTEGER", nullable: false)
+                Id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                Name = table.Column<string>(type: "text", nullable: false),
+                OwnerId = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
             {
@@ -49,11 +50,11 @@ public partial class _20261204161650_InitialCreate : Migration
             name: "Columns",
             columns: table => new
             {
-                Id = table.Column<int>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                Title = table.Column<string>(type: "TEXT", nullable: false),
-                Position = table.Column<int>(type: "INTEGER", nullable: false),
-                BoardId = table.Column<int>(type: "INTEGER", nullable: false)
+                Id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                Title = table.Column<string>(type: "text", nullable: false),
+                Position = table.Column<int>(type: "integer", nullable: false),
+                BoardId = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
             {
@@ -70,13 +71,13 @@ public partial class _20261204161650_InitialCreate : Migration
             name: "Cards",
             columns: table => new
             {
-                Id = table.Column<int>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                Title = table.Column<string>(type: "TEXT", nullable: false),
-                Description = table.Column<string>(type: "TEXT", nullable: true),
-                DueDate = table.Column<DateTime>(type: "TEXT", nullable: true),
-                Position = table.Column<int>(type: "INTEGER", nullable: false),
-                ColumnId = table.Column<int>(type: "INTEGER", nullable: false)
+                Id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                Title = table.Column<string>(type: "text", nullable: false),
+                Description = table.Column<string>(type: "text", nullable: true),
+                DueDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                Position = table.Column<int>(type: "integer", nullable: false),
+                ColumnId = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
             {
