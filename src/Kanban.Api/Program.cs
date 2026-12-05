@@ -4,6 +4,7 @@ using System.Text;
 using Kanban.Api.Auth;
 using Kanban.Infrastructure;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,10 +52,13 @@ builder.Services.AddAuthorization();
 
 // CORS: il frontend React (Vite) gira su un'altra porta e il browser lo blocca
 // se l'API non lo autorizza esplicitamente.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:5173"];
+
 const string frontendPolicy = "Frontend";
 builder.Services.AddCors(options =>
     options.AddPolicy(frontendPolicy, policy =>
-        policy.WithOrigins("http://localhost:5173")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials()));
@@ -64,6 +68,12 @@ builder.Services.AddScoped<BoardNotifier>();
 
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<KanbanDbContext>();
+    db.Database.Migrate();
+}
 
 if (app.Environment.IsDevelopment())
 {
